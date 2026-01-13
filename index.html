@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HabitQuest - Gamified Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <style>
+        .streak-flame { background: linear-gradient(45deg, #ff6b6b, #feca57); }
+        .level-badge { box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-purple-900 to-indigo-900 min-h-screen text-white font-sans">
+    <div class="container mx-auto p-6 max-w-4xl">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-5xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent mb-4">HabitQuest</h1>
+            <p class="text-xl text-gray-300">Level up your life. Compete globally. Stay consistent! 🎮</p>
+        </header>
+
+        <!-- Avatar & Scorecard -->
+        <div class="grid md:grid-cols-2 gap-8 mb-8">
+            <div class="bg-gray-800/50 backdrop-blur-md p-8 rounded-2xl border border-gray-700">
+                <h2 class="text-2xl font-bold mb-6 text-center">Your Avatar</h2>
+                <div id="avatar" class="w-32 h-32 mx-auto mb-4 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center text-4xl font-bold level-badge">Lv<span id="level">1</span></div>
+                <div class="text-center">
+                    <p class="text-3xl font-bold text-green-400" id="totalXP">0</p>
+                    <p class="text-sm text-gray-400">Total XP</p>
+                </div>
+            </div>
+            <div class="bg-gray-800/50 backdrop-blur-md p-8 rounded-2xl border border-gray-700">
+                <h2 class="text-2xl font-bold mb-6 text-center">Scorecard</h2>
+                <div class="space-y-4">
+                    <div class="flex justify-between"><span>Today's Score</span><span id="dailyScore" class="font-bold text-green-400">0</span></div>
+                    <div class="flex justify-between"><span>Best Streak</span><span id="bestStreak" class="font-bold text-orange-400">0</span></div>
+                    <div class="flex justify-between"><span>World Rank</span><span id="worldRank" class="font-bold text-blue-400">#1,247</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Habit -->
+        <div class="bg-gray-800/50 backdrop-blur-md p-6 rounded-xl border border-gray-700 mb-8">
+            <h3 class="text-xl font-bold mb-4">Add New Habit</h3>
+            <div class="flex gap-4">
+                <input type="text" id="newHabit" placeholder="e.g., Study 1hr" class="flex-1 bg-gray-700 p-3 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button onclick="addHabit()" class="bg-gradient-to-r from-green-500 to-blue-500 px-6 py-3 rounded-lg font-bold hover:scale-105 transition-all">+ Add</button>
+            </div>
+        </div>
+
+        <!-- Habits List -->
+        <div class="bg-gray-800/50 backdrop-blur-md p-8 rounded-2xl border border-gray-700">
+            <h2 class="text-3xl font-bold mb-8 text-center">Daily Habits</h2>
+            <div id="habitsList" class="space-y-4 max-h-96 overflow-y-auto"></div>
+        </div>
+
+        <!-- Global Leaderboard Sim -->
+        <div class="mt-12 bg-gray-800/50 backdrop-blur-md p-6 rounded-xl border border-gray-700">
+            <h3 class="text-xl font-bold mb-4">Worldwide Rankings (Top 5)</h3>
+            <ul id="leaderboard" class="space-y-2"></ul>
+        </div>
+    </div>
+
+    <script>
+        let habits = JSON.parse(localStorage.getItem('habits')) || [];
+        let users = JSON.parse(localStorage.getItem('users')) || [{name: 'ProGamer', score: 5000, streak: 45}, {name: 'HabitMaster', score: 4200, streak: 38}]; // Sim leaderboard
+
+        function saveData() {
+            localStorage.setItem('habits', JSON.stringify(habits));
+            const userScore = habits.reduce((sum, h) => sum + (h.streak * 100 + h.completed.length * 10), 0);
+            const userStreak = Math.max(...habits.map(h => h.streak));
+            const userData = {name: 'You', score: userScore, streak: userStreak};
+            users = [...users.filter(u => u.name !== 'You'), userData].sort((a, b) => b.score - a.score);
+            localStorage.setItem('users', JSON.stringify(users.slice(0, 20))); // Top 20
+            updateUI();
+        }
+
+        function addHabit() {
+            const name = document.getElementById('newHabit').value.trim();
+            if (name) {
+                habits.push({name, completed: [], streak: 0});
+                document.getElementById('newHabit').value = '';
+                saveData();
+                confetti({particleCount: 50, spread: 60});
+            }
+        }
+
+        function toggleHabit(index) {
+            const today = new Date().toDateString();
+            const habit = habits[index];
+            const idx = habit.completed.indexOf(today);
+            if (idx > -1) {
+                habit.completed.splice(idx, 1);
+            } else {
+                habit.completed.push(today);
+            }
+            // Update streak
+            const dates = habit.completed.map(d => new Date(d)).sort((a,b)=>a-b);
+            habit.streak = 1;
+            for (let i = 1; i < dates.length; i++) {
+                if (dates[i] - dates[i-1] === 86400000) habit.streak++;
+                else break;
+            }
+            saveData();
+            if (idx === -1) confetti({particleCount: 100, spread: 70, origin: {y: 0.6}});
+        }
+
+        function deleteHabit(index) {
+            habits.splice(index, 1);
+            saveData();
+        }
+
+        function updateUI() {
+            const totalXP = habits.reduce((sum, h) => sum + h.completed.length * 10, 0);
+            const level = Math.floor(totalXP / 100) + 1;
+            const dailyScore = habits.filter(h => h.completed.some(d => d === new Date().toDateString())).length * 10;
+            const bestStreak = Math.max(...habits.map(h => h.streak), 0);
+            const rank = users.findIndex(u => u.name === 'You') + 1 || users.length + 1;
+
+            document.getElementById('totalXP').textContent = totalXP;
+            document.getElementById('level').textContent = level;
+            document.getElementById('dailyScore').textContent = dailyScore;
+            document.getElementById('bestStreak').textContent = bestStreak;
+            document.getElementById('worldRank').textContent = rank < 10000 ? `#${rank.toLocaleString()}` : 'Unranked';
+
+            // Habits list
+            const list = document.getElementById('habitsList');
+            list.innerHTML = habits.map((h, i) => `
+                <div class="flex items-center justify-between p-4 bg-gray-700/50 rounded-lg hover:bg-gray-600/50 transition-all">
+                    <div class="flex items-center gap-4 flex-1">
+                        <input type="checkbox" ${h.completed.includes(new Date().toDateString()) ? 'checked' : ''} onchange="toggleHabit(${i})" class="w-6 h-6 rounded text-blue-500 focus:ring-blue-500">
+                        <span class="font-semibold">${h.name}</span>
+                        <span class="px-3 py-1 bg-orange-500/30 text-orange-400 rounded-full text-sm font-bold streak-flame">${h.streak}d 🔥</span>
+                    </div>
+                    <button onclick="deleteHabit(${i})" class="text-red-400 hover:text-red-300 font-bold">Delete</button>
+                </div>
+            `).join('');
+
+            // Leaderboard
+            document.getElementById('leaderboard').innerHTML = users.slice(0,5).map((u, i) => `<li class="flex justify-between"><span>${i+1}. ${u.name}</span><span>${u.streak}d / ${u.score.toLocaleString()}</span></li>`).join('');
+        }
+
+        // Init
+        updateUI();
+        document.getElementById('newHabit').addEventListener('keypress', e => { if (e.key === 'Enter') addHabit(); });
+    </script>
+</body>
+</html>
